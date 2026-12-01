@@ -216,7 +216,8 @@ The workflow (`.github/workflows/bench-pr-candidates.yaml`) builds the agent's i
 from the PR's head commit, pushes it to `ghcr.io/veris-ai/rory-<agent>:pr-<number>`,
 and creates the candidate from `.github/bench/candidates/<agent>.json`, named
 `<agent> · PR #<number> (<sha>)`. It comments the candidate's link on the PR.
-PRs from forks are skipped.
+PRs from forks are skipped. Each run waits until a member of the Veris `developers`
+team approves it under the PR's Actions run ("Review deployments").
 
 The GitHub environment `bench-workshop` holds the target: variables `BENCH_API`,
 `BENCH_CONSOLE` and `BENCH_ID`, and secrets `BENCH_API_KEY` (a bench API key of the
