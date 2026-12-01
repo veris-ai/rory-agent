@@ -168,19 +168,26 @@ def test_a_corrupt_default_date_fails_loudly_rather_than_waiving_the_deposit():
 
 def test_the_instalments_always_add_back_up_to_the_financed_amount():
     quote = policy.arrangement_quote(41233, 6, _account())
-    total = quote["first_installment_cents"] + quote["monthly_installment_cents"] * 5
+    total = sum(i["amount_cents"] for i in quote["schedule"])
     assert total == quote["financed_cents"] == 41233
 
 
-def test_the_rounding_remainder_lands_on_the_first_instalment_not_the_last():
-    """The final payment must never be larger than the one quoted."""
-    quote = policy.arrangement_quote(41233, 6, _account())
-    assert quote["first_installment_cents"] > quote["monthly_installment_cents"]
+@pytest.mark.parametrize("financed,term,expected", [
+    (39680, 3, [13227, 13227, 13226]),
+    (41233, 6, [6872, 6872, 6872, 6872, 6872, 6873]),
+])
+def test_the_rounding_remainder_lands_on_the_final_instalment(financed, term, expected):
+    """The quote must be the schedule Fineract books, instalment for instalment."""
+    quote = policy.arrangement_quote(financed, term, _account())
+    assert [i["amount_cents"] for i in quote["schedule"]] == expected
+    assert [i["number"] for i in quote["schedule"]] == list(range(1, term + 1))
+    assert quote["monthly_installment_cents"] == expected[0]
+    assert quote["final_installment_cents"] == expected[-1]
 
 
-def test_an_evenly_divisible_balance_has_no_larger_first_instalment():
+def test_an_evenly_divisible_balance_has_an_equal_final_instalment():
     quote = policy.arrangement_quote(60000, 6, _account())
-    assert quote["first_installment_cents"] == quote["monthly_installment_cents"] == 10000
+    assert quote["final_installment_cents"] == quote["monthly_installment_cents"] == 10000
 
 
 def test_a_term_outside_the_allowed_range_is_refused():
