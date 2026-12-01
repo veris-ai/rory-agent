@@ -122,3 +122,16 @@ def test_candidate_fails_closed_without_its_credential():
     finally:
         if saved is not None:
             os.environ["PHONIC_API_KEY"] = saved
+
+
+def test_intelligence_level_comes_from_the_env(monkeypatch):
+    """PHONIC_INTELLIGENCE_LEVEL picks the level; anything else fails at import."""
+    import importlib
+
+    monkeypatch.setenv("PHONIC_INTELLIGENCE_LEVEL", "standard")
+    assert importlib.reload(agent)._config()["intelligence_level"] == "standard"
+    monkeypatch.setenv("PHONIC_INTELLIGENCE_LEVEL", "low")
+    with pytest.raises(ValueError):
+        importlib.reload(agent)
+    monkeypatch.delenv("PHONIC_INTELLIGENCE_LEVEL")
+    importlib.reload(agent)
