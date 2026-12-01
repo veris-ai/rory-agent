@@ -35,7 +35,7 @@ from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_start import (
-    TranscriptionUserTurnStartStrategy,
+    MinWordsUserTurnStartStrategy,
 )
 from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
@@ -84,7 +84,7 @@ def _build_llm() -> OpenAILLMService:
         # gets a "still running" placeholder, speaks on it, and the real result
         # arrives later as a developer message the trace never sees.
         # False VAD starts no longer cancel tool calls because a user turn now
-        # starts only on a committed transcript (below).
+        # starts only on a committed transcript of 3+ words (below).
         llm.register_function(name, handler)
     return llm
 
@@ -150,7 +150,12 @@ def _build_pipeline_task(transport: BaseTransport) -> PipelineTask:
                 # that begins with a committed transcript always ends in
                 # inference. Cost: barge-in lands at Deepgram's final, ~0.5 s
                 # after onset, instead of at VAD onset.
-                start=[TranscriptionUserTurnStartStrategy(use_interim=False)],
+                # Require at least 3 words in that final transcript: background
+                # TV/radio speech yields short stray finals that otherwise barge
+                # in, cut the agent off mid-sentence and cancel in-flight tool
+                # calls (the model then sees CANCELLED even when the vendor
+                # write already landed).
+                start=[MinWordsUserTurnStartStrategy(min_words=3, use_interim=False)],
                 # ~0.8 s effective end-of-turn silence = 0.2 s Silero VAD
                 # stop_secs + max(0.6 s user_speech_timeout, STT-finalization
                 # safety net).
