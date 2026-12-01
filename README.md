@@ -198,6 +198,30 @@ holding the Acme Energy world; point the clients at them with
 through `livekit/start.sh` and needs `livekit-server`; Vapi and PolyAI need
 `cloudflared` or a `PUBLIC_BASE_URL`; Cartesia needs a `PUBLIC_BASE_URL`.
 
+## Workshop bench candidates
+
+Open a pull request into the `aidev-workshop` branch, and every push to it adds the
+agents you changed to the workshop bench as new candidates. Nothing runs until
+someone starts a trial on the bench.
+
+| You change | New candidate |
+| --- | --- |
+| `grok-voice/` | Grok Voice |
+| `gpt-live/` | OpenAI GPT-Live 1 |
+| `pipecat/`, `gemini-live/`, `Dockerfile.bench` | Pipecat · GPT-4.1 mini |
+| `rory_tools/`, `pyproject.toml`, `uv.lock` | all three |
+
+The workflow (`.github/workflows/bench-pr-candidates.yaml`) builds the agent's image
+from the PR's head commit, pushes it to `ghcr.io/veris-ai/rory-<agent>:pr-<number>`,
+and creates the candidate from `.github/bench/candidates/<agent>.json`, named
+`<agent> · PR #<number> (<sha>)`. It comments the candidate's link on the PR.
+PRs from forks are skipped.
+
+The GitHub environment `bench-workshop` holds the target: variables `BENCH_API`,
+`BENCH_CONSOLE` and `BENCH_ID`, and secrets `BENCH_API_KEY` (a bench API key of the
+bench's workspace), `STRIPE_API_KEY` and `FINERACT_PASSWORD` (the twins' sandbox
+logins). To point it at another bench, change those values.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE). Bundled third-party material keeps its own
