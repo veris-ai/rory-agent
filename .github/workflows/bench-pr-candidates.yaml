@@ -1,0 +1,106 @@
+name: "Bench: PR candidates"
+
+# Each push to a pull request into aidev-workshop builds the agents the PR changes,
+# pushes their images to GHCR, and adds each one as a new candidate on the workshop
+# bench. It runs no trial. PRs from forks are skipped, so they never get the bench key.
+# Setup: README.md, "Workshop bench candidates".
+
+on:
+  pull_request:
+    branches: [aidev-workshop]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: write
+
+concurrency:
+  group: bench-pr-candidates-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # Holds BENCH_API, BENCH_CONSOLE, BENCH_ID (variables) and BENCH_API_KEY,
+    # STRIPE_API_KEY, FINERACT_PASSWORD (secrets). Retarget the bench here, not in code.
+    environment: bench-workshop
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - agent: grok-voice
+            dockerfile: grok-voice/Dockerfile
+            paths: '^(grok-voice/|rory_tools/|pyproject\.toml$|uv\.lock$|\.github/bench/candidates/grok-voice\.json$)'
+          - agent: gpt-live
+            dockerfile: gpt-live/Dockerfile
+            paths: '^(gpt-live/|rory_tools/|pyproject\.toml$|uv\.lock$|\.github/bench/candidates/gpt-live\.json$)'
+          - agent: pipecat
+            dockerfile: Dockerfile.bench
+            paths: '^(pipecat/|gemini-live/|Dockerfile\.bench$|rory_tools/|pyproject\.toml$|uv\.lock$|\.github/bench/candidates/pipecat\.json$)'
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/rory-${{ matrix.agent }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Changed?
+        id: changed
+        env:
+          PATHS: ${{ matrix.paths }}
+        run: |
+          if gh pr diff "$PR" -R "$GITHUB_REPOSITORY" --name-only | grep -Eq "$PATHS"; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No ${{ matrix.agent }} changes in this PR; no candidate." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - if: steps.changed.outputs.hit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - if: steps.changed.outputs.hit
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - if: steps.changed.outputs.hit
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:pr-${{ env.PR }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+      - if: steps.changed.outputs.hit
+        name: Add candidate
+        env:
+          BENCH_API: ${{ vars.BENCH_API }}
+          BENCH_CONSOLE: ${{ vars.BENCH_CONSOLE }}
+          BENCH_ID: ${{ vars.BENCH_ID }}
+          BENCH_API_KEY: ${{ secrets.BENCH_API_KEY }}
+          STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}
+          FINERACT_PASSWORD: ${{ secrets.FINERACT_PASSWORD }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          template=".github/bench/candidates/${{ matrix.agent }}.json"
+          name="$(jq -r .name "$template") · PR #$PR (${SHA::7})"
+          jq --arg name "$name" --arg ref "$IMAGE@$DIGEST" '
+            .name = $name
+            | .image.ref = $ref
+            | .image.env += {STRIPE_API_KEY: env.STRIPE_API_KEY, FINERACT_PASSWORD: env.FINERACT_PASSWORD}
+          ' "$template" \
+          | curl -sS --fail-with-body -X POST "$BENCH_API/v1/benches/$BENCH_ID/candidates" \
+              -H "Authorization: Bearer $BENCH_API_KEY" -H "Content-Type: application/json" \
+              --data-binary @- > candidate.json
+          url="$BENCH_CONSOLE/benches/$BENCH_ID?tab=candidates&candidate=$(jq -r .id candidate.json)"
+          body="Added candidate **$name** to the [workshop bench]($url). Image: \`$IMAGE@$DIGEST\`"
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "$body"

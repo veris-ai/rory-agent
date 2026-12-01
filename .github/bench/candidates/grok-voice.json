@@ -1,0 +1,44 @@
+{
+  "name": "Grok Voice",
+  "channel_config": {
+    "init": null,
+    "channel": {
+      "language": "en-US",
+      "type": "voice_ws",
+      "url": null,
+      "protocol": "binary"
+    }
+  },
+  "image": {
+    "port": 8008,
+    "path": "/voice",
+    "health_path": "/health",
+    "code_path": null,
+    "command": null,
+    "args": null,
+    "working_dir": null,
+    "env": {
+      "FINERACT_USER": "mifos",
+      "FINERACT_TENANT": "default"
+    },
+    "trace_adapter": "openai-realtime",
+    "public_endpoint": false,
+    "public_endpoint_port": null,
+    "platform_keys": [
+      "xai"
+    ]
+  },
+  "voice_rate_card": {
+    "usd_per_audio_in_minute": null,
+    "usd_per_audio_out_minute": null,
+    "usd_per_session_minute": 0.069686,
+    "usd_per_session": 0.024477,
+    "usd_per_1k_tts_chars": null,
+    "usd_per_candidate_reply": null,
+    "usd_per_context_minute": null,
+    "usd_per_1m_input_tokens": null,
+    "usd_per_1m_output_tokens": null,
+    "usd_per_1m_cache_read_tokens": null,
+    "usd_per_1m_cache_write_tokens": null
+  }
+}

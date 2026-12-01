@@ -1,0 +1,46 @@
+{
+  "name": "Pipecat · GPT-4.1 mini",
+  "channel_config": {
+    "init": null,
+    "channel": {
+      "language": "en-US",
+      "type": "voice_ws",
+      "url": null,
+      "protocol": "binary"
+    }
+  },
+  "image": {
+    "port": 8008,
+    "path": "/voice",
+    "health_path": "/health",
+    "code_path": null,
+    "command": null,
+    "args": null,
+    "working_dir": null,
+    "env": {
+      "LLM_MODEL": "gpt-4.1-mini",
+      "FINERACT_USER": "mifos",
+      "RORY_AGENT_APP": "rory_pipecat.web:app",
+      "FINERACT_TENANT": "default"
+    },
+    "trace_adapter": null,
+    "public_endpoint": false,
+    "public_endpoint_port": null,
+    "platform_keys": [
+      "openai"
+    ]
+  },
+  "voice_rate_card": {
+    "usd_per_audio_in_minute": null,
+    "usd_per_audio_out_minute": null,
+    "usd_per_session_minute": null,
+    "usd_per_session": 0.0354,
+    "usd_per_1k_tts_chars": 0.05,
+    "usd_per_candidate_reply": null,
+    "usd_per_context_minute": null,
+    "usd_per_1m_input_tokens": null,
+    "usd_per_1m_output_tokens": null,
+    "usd_per_1m_cache_read_tokens": null,
+    "usd_per_1m_cache_write_tokens": null
+  }
+}
