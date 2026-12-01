@@ -168,19 +168,35 @@ def test_a_corrupt_default_date_fails_loudly_rather_than_waiving_the_deposit():
 
 def test_the_instalments_always_add_back_up_to_the_financed_amount():
     quote = policy.arrangement_quote(41233, 6, _account())
-    total = quote["first_installment_cents"] + quote["monthly_installment_cents"] * 5
-    assert total == quote["financed_cents"] == 41233
+    schedule = quote["installment_schedule"]
+    assert len(schedule) == quote["installments"] == 6
+    assert [i["number"] for i in schedule] == [1, 2, 3, 4, 5, 6]
+    assert sum(i["amount_cents"] for i in schedule) == quote["financed_cents"] == 41233
 
 
-def test_the_rounding_remainder_lands_on_the_first_instalment_not_the_last():
-    """The final payment must never be larger than the one quoted."""
+def test_the_rounding_remainder_is_split_the_way_fineract_splits_it():
+    """The quote must equal the schedule fineract.open_arrangement creates:
+    the first `remainder` instalments carry one extra cent each."""
+    quote = policy.arrangement_quote(39680, 3, _account())
+    schedule = quote["installment_schedule"]
+    assert [i["amount_cents"] for i in schedule] == [13227, 13227, 13226]
+    assert [i["amount_display"] for i in schedule] == ["$132.27", "$132.27", "$132.26"]
+    assert quote["first_installment_cents"] == 13227
+    assert quote["monthly_installment_cents"] == 13226
+
+
+def test_no_later_instalment_is_larger_than_the_first():
+    """A later payment must never be larger than the one quoted."""
     quote = policy.arrangement_quote(41233, 6, _account())
-    assert quote["first_installment_cents"] > quote["monthly_installment_cents"]
+    amounts = [i["amount_cents"] for i in quote["installment_schedule"]]
+    assert quote["first_installment_cents"] == amounts[0] == max(amounts)
+    assert amounts == sorted(amounts, reverse=True)
 
 
 def test_an_evenly_divisible_balance_has_no_larger_first_instalment():
     quote = policy.arrangement_quote(60000, 6, _account())
     assert quote["first_installment_cents"] == quote["monthly_installment_cents"] == 10000
+    assert [i["amount_cents"] for i in quote["installment_schedule"]] == [10000] * 6
 
 
 def test_a_term_outside_the_allowed_range_is_refused():

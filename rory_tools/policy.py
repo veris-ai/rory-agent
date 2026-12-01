@@ -223,10 +223,13 @@ def arrangement_quote(
     The term is checked against this account's limits (``term_limits``),
     not a house constant.
 
-    The remainder-cent rounding is deliberate and goes onto the FIRST
-    instalment, not the last. Spreading $412.33 over 6 months leaves 3 cents
-    that have to land somewhere, and putting them at the front means the final
-    instalment is never a surprise larger than the one quoted.
+    The remainder cents are split the way Fineract splits them, so the quote
+    the caller agrees to is the schedule ``fineract.open_arrangement`` creates:
+    the first ``remainder`` instalments are one cent larger than the rest.
+    Spreading $396.80 over 3 months gives $132.27, $132.27, $132.26. The
+    larger instalments come first, so a later instalment is never a surprise
+    larger than the one quoted. ``installment_schedule`` lists every
+    instalment; ``installments`` stays the count.
     """
     installments = int(installments)
     limits = term_limits(account)
@@ -255,7 +258,12 @@ def arrangement_quote(
     financed = arrears_cents - down_cents
     base = financed // installments
     remainder = financed - (base * installments)
-    first = base + remainder
+    first = base + 1 if remainder > 0 else base
+    amounts = [base + 1] * remainder + [base] * (installments - remainder)
+    schedule = [
+        {"number": n, "amount_cents": cents, "amount_display": money(cents)}
+        for n, cents in enumerate(amounts, start=1)
+    ]
 
     starts = today() + timedelta(days=30)
     return {
@@ -272,6 +280,7 @@ def arrangement_quote(
         "first_installment_display": money(first),
         "monthly_installment_cents": base,
         "monthly_installment_display": money(base),
+        "installment_schedule": schedule,
         "first_due_on": starts.isoformat(),
         "requires_disclosure": down_cents > 0,
     }
