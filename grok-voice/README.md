@@ -84,3 +84,5 @@ session shape and the one prompt difference, and checks the container fails
 closed at boot without `XAI_API_KEY`. `test_cancelled_tool_call_grok_voice.py`
 covers the tool round and `test_barge_in_grok_voice.py` covers playout and
 truncation.
+
+<!-- CI test: workshop bench candidate -->
