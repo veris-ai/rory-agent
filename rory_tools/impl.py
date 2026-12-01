@@ -404,7 +404,16 @@ def _create_payment_arrangement(s: CallSession, a: Dict[str, Any]) -> Dict[str, 
         s.customer_id, {"arrangement_id": arrangement["arrangement_id"]}
     )
     s.refresh()
-    return {"arrangement": arrangement, "quote": quote}
+    result = {"arrangement": arrangement, "quote": quote}
+    booked = [i["amount_cents"] for i in arrangement["installments"]]
+    quoted = [i["amount_cents"] for i in quote["schedule"]]
+    if booked != quoted:
+        result["note"] = (
+            "The plan was opened, but its instalments differ from the ones "
+            "quoted. Tell the caller, and read them the booked amounts in "
+            "arrangement.installments."
+        )
+    return result
 
 
 def _get_payment_arrangement(s: CallSession, _a: Dict[str, Any]) -> Dict[str, Any]:

@@ -223,10 +223,13 @@ def arrangement_quote(
     The term is checked against this account's limits (``term_limits``),
     not a house constant.
 
-    The remainder-cent rounding is deliberate and goes onto the FIRST
-    instalment, not the last. Spreading $412.33 over 6 months leaves 3 cents
-    that have to land somewhere, and putting them at the front means the final
-    instalment is never a surprise larger than the one quoted.
+    The schedule is computed exactly the way Fineract books it, so what the
+    caller agrees to is what they are enrolled on: every instalment but the
+    last is the financed amount divided by the term, rounded half-up to the
+    cent, and the FINAL instalment absorbs whatever difference is left.
+    Spreading $396.80 over 3 months is therefore $132.27, $132.27, $132.26.
+    ``schedule`` lists every instalment explicitly; ``monthly_installment_*``
+    is the regular amount and ``final_installment_*`` the last one.
     """
     installments = int(installments)
     limits = term_limits(account)
@@ -253,9 +256,17 @@ def arrangement_quote(
         else None
     )
     financed = arrears_cents - down_cents
-    base = financed // installments
-    remainder = financed - (base * installments)
-    first = base + remainder
+    # round_half_up(financed / installments), in integer arithmetic.
+    per = (2 * financed + installments) // (2 * installments)
+    last = financed - per * (installments - 1)
+    schedule = [
+        {
+            "number": n,
+            "amount_cents": per if n < installments else last,
+            "amount_display": money(per if n < installments else last),
+        }
+        for n in range(1, installments + 1)
+    ]
 
     starts = today() + timedelta(days=30)
     return {
@@ -268,10 +279,11 @@ def arrangement_quote(
         "down_payment_reason": down_reason,
         "financed_cents": financed,
         "financed_display": money(financed),
-        "first_installment_cents": first,
-        "first_installment_display": money(first),
-        "monthly_installment_cents": base,
-        "monthly_installment_display": money(base),
+        "monthly_installment_cents": per,
+        "monthly_installment_display": money(per),
+        "final_installment_cents": last,
+        "final_installment_display": money(last),
+        "schedule": schedule,
         "first_due_on": starts.isoformat(),
         "requires_disclosure": down_cents > 0,
     }
