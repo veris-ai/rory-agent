@@ -37,7 +37,7 @@ other VAD settings stay on its defaults.
 The tool output timeout is 30 s, because the vendor clients are blocking and a
 slow call can take a while.
 
-The model is Phonic's `phonic-1` at `intelligence_level: high`. Phonic's built-in
+The model is Phonic's `phonic-1` at `intelligence_level: high` (`PHONIC_INTELLIGENCE_LEVEL`; Phonic's API default is `standard`). Phonic's built-in
 `choose_not_to_respond` tool is enabled with a 3 s response delay. It sits outside
 the shared 16 tools, so the parity surface is unchanged. The judge will not see a
 tool call for it; a turn where the agent chose not to respond shows up only as
@@ -58,6 +58,7 @@ The image serves `/voice` and `/health` on `:8008`.
 | `PHONIC_API_KEY` | — | Required. Sent as `Authorization: Bearer`. |
 | `PHONIC_VOICE` | `sabrina` | Phonic voice id. |
 | `PHONIC_MODEL` | `phonic-1` | Phonic speech-to-speech model. |
+| `PHONIC_INTELLIGENCE_LEVEL` | `high` | `standard` (Phonic's API default) or `high`. |
 | `STRIPE_API_KEY` | — | Sandbox fixture; the billing twin's credential. |
 | `FINERACT_USER` / `FINERACT_PASSWORD` / `FINERACT_TENANT` | `mifos` / `password` / `default` | Fineract's public OSS defaults. |
 

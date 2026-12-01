@@ -39,6 +39,10 @@ from .tools import BUILT_IN_TOOLS, TOOLS
 PHONIC_URL = "wss://api.phonic.ai/v1/sts/ws"
 PHONIC_VOICE = os.environ.get("PHONIC_VOICE", "sabrina")
 PHONIC_MODEL = os.environ.get("PHONIC_MODEL", "phonic-1")
+# "standard" is Phonic's API default; "high" is what the published candidates ran.
+PHONIC_INTELLIGENCE_LEVEL = os.environ.get("PHONIC_INTELLIGENCE_LEVEL", "high")
+if PHONIC_INTELLIGENCE_LEVEL not in ("standard", "high"):
+    raise ValueError(f"PHONIC_INTELLIGENCE_LEVEL must be standard or high, not {PHONIC_INTELLIGENCE_LEVEL!r}")
 
 # The Veris actor and Phonic both run PCM16 at 24 kHz.
 AUDIO_FORMAT = "pcm_24000"
@@ -75,7 +79,7 @@ def _config() -> dict:
         "welcome_message": GREETING,
         "voice_id": PHONIC_VOICE,
         "phonic_model": PHONIC_MODEL,
-        "intelligence_level": "high",
+        "intelligence_level": PHONIC_INTELLIGENCE_LEVEL,
         "input_format": AUDIO_FORMAT,
         "output_format": AUDIO_FORMAT,
         # Turn-taking parity with the other candidates: 800 ms of end-of-turn
