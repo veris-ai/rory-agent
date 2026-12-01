@@ -103,4 +103,4 @@ jobs:
           url="$BENCH_CONSOLE/benches/$BENCH_ID?tab=candidates&candidate=$(jq -r .id candidate.json)"
           body="Added candidate **$name** to the [workshop bench]($url). Image: \`$IMAGE@$DIGEST\`"
           echo "$body" >> "$GITHUB_STEP_SUMMARY"
-          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "$body"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" --silent
