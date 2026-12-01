@@ -200,8 +200,9 @@ through `livekit/start.sh` and needs `livekit-server`; Vapi and PolyAI need
 
 ## Workshop bench candidates
 
-Open a pull request into the `aidev-workshop` branch, and every push to it adds the
-agents you changed to the workshop bench as new candidates. Nothing runs until
+Open a pull request into the `aidev-workshop` branch. Once it is ready for review
+(not a draft), it and every later push add the agents you changed to the workshop
+bench as new candidates. Nothing runs until
 someone starts a trial on the bench.
 
 | You change | New candidate |

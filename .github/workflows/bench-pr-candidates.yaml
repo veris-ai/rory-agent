@@ -1,6 +1,7 @@
 name: "Bench: PR candidates"
 
-# Each push to a pull request into aidev-workshop builds the agents the PR changes,
+# When a pull request into aidev-workshop is ready for review, and on each push
+# after that, the workflow builds the agents the PR changes,
 # pushes their images to GHCR, and adds each one as a new candidate on the workshop
 # bench. It runs no trial. PRs from forks are skipped, so they never get the bench key.
 # Setup: README.md, "Workshop bench candidates".
@@ -8,7 +9,7 @@ name: "Bench: PR candidates"
 on:
   pull_request:
     branches: [aidev-workshop]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -21,7 +22,8 @@ concurrency:
 
 jobs:
   candidate:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Draft PRs wait until they are marked ready for review.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # Holds BENCH_API, BENCH_CONSOLE, BENCH_ID (variables) and BENCH_API_KEY,
     # STRIPE_API_KEY, FINERACT_PASSWORD (secrets). Retarget the bench here, not in code.
