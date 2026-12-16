@@ -41,6 +41,13 @@ continue. The trace records final captions by speaker, call IDs and tool
 results. It counts the session's cumulative usage once, including cached
 input and reasoning. Leave `trace_adapter` unset for this entry point.
 
+When the caller hangs up, Rory sends `interaction.complete` and waits up to
+five seconds for `interaction.completed`. A timeout surfaces as an error.
+The trace and the `Duplex usage` log line still include the most recent
+cumulative update. Treat that update as provisional if the final frame
+didn't arrive. Check the call end time before attributing a timeout to
+the conversation.
+
 The SDK settings below apply to `rory_gemini_live.web:app`.
 
 ## What it does
