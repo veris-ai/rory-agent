@@ -39,12 +39,12 @@ def test_setup():
     )
     assert setup["system_instruction"].endswith(duplex.GREETING)
     assert setup["tools"] == [
-        dict(
-            type="function",
-            name=s.name,
-            description=s.description,
-            parameters=s.parameters(),
-        )
+        {
+            "type": "function",
+            "name": s.name,
+            "description": s.description,
+            "parameters": s.parameters(),
+        }
         for s in SCHEMAS
     ]
 
@@ -57,7 +57,11 @@ def test_overlapping_captions_and_usage(monkeypatch):
     trace.message = Mock()
     for tid, source in [("u", "user"), ("a", "model")]:
         trace.transcript(
-            dict(event_type="output.transcript.start", transcript_id=tid, source=source)
+            {
+                "event_type": "output.transcript.start",
+                "transcript_id": tid,
+                "source": source,
+            }
         )
     for tid, kind, text in [
         ("u", "interim", "no"),
@@ -66,20 +70,20 @@ def test_overlapping_captions_and_usage(monkeypatch):
         ("u", "final", " two"),
     ]:
         trace.transcript(
-            dict(
-                event_type="output.transcript.delta",
-                transcript_id=tid,
-                transcription_type=kind,
-                text=text,
-            )
+            {
+                "event_type": "output.transcript.delta",
+                "transcript_id": tid,
+                "transcription_type": kind,
+                "text": text,
+            }
         )
-    trace.transcript(dict(event_type="output.transcript.stop", transcript_id="u"))
-    trace.usage = dict(
-        total_input_tokens=80,
-        total_output_tokens=90,
-        total_thought_tokens=10,
-        total_cached_tokens=12,
-    )
+    trace.transcript({"event_type": "output.transcript.stop", "transcript_id": "u"})
+    trace.usage = {
+        "total_input_tokens": 80,
+        "total_output_tokens": 90,
+        "total_thought_tokens": 10,
+        "total_cached_tokens": 12,
+    }
     trace.close()
     assert said == [("user", "one two"), ("assistant", "aha")]
     span = tracer.start_span.return_value
@@ -127,37 +131,37 @@ def test_audio_continues_during_tool_execution(monkeypatch):
             if event["event_type"] == "interaction.create":
                 self.frames.put_nowait({"event_type": "interaction.created"})
                 self.frames.put_nowait(
-                    dict(
-                        event_type="function_call",
-                        call_id="abc",
-                        name="get_account",
-                        arguments={},
-                    )
+                    {
+                        "event_type": "function_call",
+                        "call_id": "abc",
+                        "name": "get_account",
+                        "arguments": {},
+                    }
                 )
             elif event["event_type"] == "input.audio.append":
                 assert base64.b64decode(event["data"]) == bytes(3200)
                 if started.is_set() and not speaking.is_set():
                     self.frames.put_nowait(
-                        dict(
-                            event_type="output.audio.append",
-                            data=base64.b64encode(audio).decode(),
-                        )
+                        {
+                            "event_type": "output.audio.append",
+                            "data": base64.b64encode(audio).decode(),
+                        }
                     )
             elif event["event_type"] == "function_result":
-                assert event == dict(
-                    event_type="function_result",
-                    call_id="abc",
-                    name="get_account",
-                    is_error=True,
-                    result={"error": "verify first"},
-                )
+                assert event == {
+                    "event_type": "function_result",
+                    "call_id": "abc",
+                    "name": "get_account",
+                    "is_error": True,
+                    "result": {"error": "verify first"},
+                }
                 self.finished.set()
             elif event["event_type"] == "interaction.complete":
                 self.frames.put_nowait(
-                    dict(
-                        event_type="interaction.completed",
-                        usage={"total_audio_seconds": 1},
-                    )
+                    {
+                        "event_type": "interaction.completed",
+                        "usage": {"total_audio_seconds": 1},
+                    }
                 )
 
         async def recv(self):
@@ -186,3 +190,41 @@ def test_api_failure_is_visible(connected):
     with pytest.raises(RuntimeError, match="quota_exceeded"):
         asyncio.run(asyncio.wait_for(duplex.run(SilentActor(), ws), 3))
     assert ws.send.await_count == 1
+
+
+def test_finalization_timeout_preserves_meter_and_surfaces_error(monkeypatch):
+    usage = {"total_audio_seconds": 18, "total_input_tokens": 900}
+    trace = Mock()
+    monkeypatch.setattr(duplex, "DuplexTrace", lambda config, log: trace)
+    metered = asyncio.Event()
+    frames = asyncio.Queue()
+
+    class Vendor:
+        async def send(self, raw):
+            kind = json.loads(raw)["event_type"]
+            if kind == "interaction.create":
+                frames.put_nowait({"event_type": "interaction.created"})
+                frames.put_nowait(
+                    {"event_type": "interaction.status_update", "usage": usage}
+                )
+            else:
+                assert kind == "interaction.complete"
+                frames.put_nowait(None)
+
+        async def recv(self):
+            frame = await frames.get()
+            if frame is None:
+                raise TimeoutError("completion not acknowledged")
+            if "usage" in frame:
+                metered.set()
+            return json.dumps(frame)
+
+    class Actor:
+        async def receive_bytes(self):
+            await metered.wait()
+            raise WebSocketDisconnect()
+
+    with pytest.raises(TimeoutError, match="completion not acknowledged"):
+        asyncio.run(asyncio.wait_for(duplex.run(Actor(), Vendor()), 3))
+    assert trace.usage == usage
+    trace.close.assert_called_once()
