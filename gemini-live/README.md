@@ -18,6 +18,38 @@ gate and the system prompt are shared with the
 other implementations and live at the repo root — see the layout section in the
 [root README](../README.md).
 
+## Gemini Live Duplex 1
+
+Use the [Live Interactions WebSocket](https://ai.google.dev/gemini-api/docs/live-api/duplex)
+entry point in the same image. Build from the repository root and pass the
+credentials and sandbox endpoints at runtime.
+
+```sh
+docker build --platform linux/amd64 -f Dockerfile.bench -t rory-bench .
+docker run --rm -p 8008:8008 -e RORY_AGENT_APP=rory_gemini_live.duplex:app \
+  -e GEMINI_API_KEY -e STRIPE_API_KEY -e STRIPE_API_BASE -e FINERACT_API_BASE rory-bench
+```
+
+This entry point uses `gemini-live-duplex-1` and Puck. Keep the 24 kHz mono
+PCM16 input flowing at real time, including silence. Rory resamples to 16 kHz
+and plays the continuous 24 kHz response. The model decides when to yield.
+There is no separate opening turn, interruption signal or client-side VAD.
+
+Rory puts the shared greeting in the system instruction and uses the same
+16 tools and dispatcher. Tools run sequentially while both audio streams
+continue. The trace records final captions by speaker, call IDs and tool
+results. It counts the session's cumulative usage once, including cached
+input and reasoning. Leave `trace_adapter` unset for this entry point.
+
+When the caller hangs up, Rory sends `interaction.complete` and waits up to
+five seconds for `interaction.completed`. A timeout surfaces as an error.
+The trace and the `Duplex usage` log line still include the most recent
+cumulative update. Treat that update as provisional if the final frame
+didn't arrive. Check the call end time before attributing a timeout to
+the conversation.
+
+The SDK settings below apply to `rory_gemini_live.web:app`.
+
 ## What it does
 
 One process runs inside the container: uvicorn serving `rory_gemini_live/web.py`,
@@ -130,7 +162,7 @@ cd .. && uv run pytest -q
 | `GEMINI_API_KEY` | — | Required. The Gemini Live credential. |
 | `GEMINI_LIVE_MODEL` | `gemini-2.5-flash-native-audio-preview-12-2025` | The Live model. `gemini-3.1-flash-live-preview` is the other supported one. |
 | `GEMINI_VOICE` | `Puck` | Prebuilt voice name. |
-| `RORY_AGENT_APP` | — | Which transport the container boots. Set it to `rory_gemini_live.web:app` to run this one. |
+| `RORY_AGENT_APP` | — | Choose `rory_gemini_live.web:app` for Gemini Live or `rory_gemini_live.duplex:app` for Duplex. |
 | `STRIPE_API_KEY` | — | Sandbox fixture; the billing twin's credential. |
 | `FINERACT_USER` / `FINERACT_PASSWORD` / `FINERACT_TENANT` | `mifos` / `password` / `default` | Fineract's public OSS defaults. |
 
