@@ -27,7 +27,7 @@ COPY gemini-live/rory_gemini_live ./gemini-live/rory_gemini_live
 # workspace member's sources copied in (uv builds them with --no-editable).
 RUN uv sync --frozen --no-dev --no-editable --package rory-pipecat \
  && uv sync --frozen --no-dev --no-editable --inexact --package rory-gemini-live
-RUN uv run --no-sync python -c "import rory_pipecat.web, rory_gemini_live.web; from rory_tools.prompt import load_agent_prompt; assert load_agent_prompt()"
+RUN uv run --no-sync python -c "import rory_pipecat.web, rory_gemini_live.web, rory_gemini_live.duplex; from rory_tools.prompt import load_agent_prompt; assert load_agent_prompt()"
 
 EXPOSE 8008
 CMD ["sh", "-c", "exec uv run --no-sync uvicorn \"${RORY_AGENT_APP:?RORY_AGENT_APP not set}\" --host 0.0.0.0 --port 8008"]
