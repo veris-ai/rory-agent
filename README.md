@@ -30,6 +30,7 @@ wrong.
 | --- | --- |
 | [`pipecat`](pipecat/) | Pipecat with Deepgram, OpenAI, and ElevenLabs — a cascaded STT → LLM → TTS pipeline |
 | [`gemini-live`](gemini-live/) | Gemini Live API — a single speech-to-speech model, no STT or TTS of its own; `GEMINI_LIVE_MODEL` picks 2.5 native audio or 3.1 Flash Live |
+| [`gemini-live` (Duplex)](gemini-live/#gemini-live-duplex-1) | Gemini Live Duplex 1 over the Live Interactions WebSocket. Select `rory_gemini_live.duplex:app` with `RORY_AGENT_APP`. |
 | [`gemini-live-xt-thinking`](gemini-live-xt-thinking/) | Gemini 3.8 Live Extended Thinking — the `gemini-live` transport with a pinned thinking level (`GEMINI_THINKING_LEVEL`) and non-blocking tools, which this model requires |
 | [`openai-realtime`](openai-realtime/) | OpenAI Realtime API — speech-to-speech over a websocket; `REALTIME_MODEL` picks the full or mini model |
 | [`deepgram`](deepgram/) | Deepgram Voice Agent API — listen, think and speak in one vendor socket |
@@ -98,11 +99,14 @@ Every transport executes tool batches sequentially because calls share account
 and payment state. Their greeting mechanisms differ: Pipecat seeds an assistant
 turn and speaks the fixed greeting through TTS; Gemini receives a user trigger
 requesting that greeting and generates native audio, which can paraphrase it.
+Gemini Live Duplex 1 receives the same greeting in the system instruction.
 Lifecycle tests check the actual seeding and close behavior; they do not claim
 that native audio is verbatim.
 
 Model and tool messages are collected through OpenTelemetry instrumentation
-injected by the bench; the agents carry no reporting code of their own.
+injected by the bench. The Duplex transport emits OpenInference spans
+directly because the Live Interactions protocol has continuous audio and
+cumulative usage.
 
 ## The workflow
 
