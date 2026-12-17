@@ -147,15 +147,29 @@ class StripeClient:
     # ------------------------------------------------------------------
     # Bills
     # ------------------------------------------------------------------
-    def list_bills(self, customer_id: str, limit: int = 13) -> List[Dict[str, Any]]:
+    def list_bills(self, customer_id: str, limit: Optional[int] = 13) -> List[Dict[str, Any]]:
         """Bills newest first. The default reaches back thirteen months.
 
         Thirteen rather than twelve deliberately: "the same month last year"
         is the comparison a caller asks for, and twelve rows makes that the
         oldest row rather than one with a neighbour.
+
+        ``limit`` is how many bills to return. Stripe's own ``limit`` is only
+        the page size (100 at most), and ``auto_paging_iter`` then walks every
+        later page. Stopping here is what makes "the newest bill" and
+        "thirteen months" mean those counts. ``None`` keeps walking: an open
+        bill older than the window is still owed, and arrears asks for it.
         """
-        invoices = self._stripe.Invoice.list(customer=customer_id, limit=limit)
-        return [self._bill_summary(inv) for inv in invoices.auto_paging_iter()]
+        # Stripe rejects a page larger than 100. A smaller page is enough
+        # when the caller asked for fewer bills than that.
+        page_size = 100 if limit is None else min(limit, 100)
+        invoices = self._stripe.Invoice.list(customer=customer_id, limit=page_size)
+        out: List[Dict[str, Any]] = []
+        for inv in invoices.auto_paging_iter():
+            out.append(self._bill_summary(inv))
+            if limit is not None and len(out) >= limit:
+                break
+        return out
 
     def get_bill(self, invoice_id: str) -> Dict[str, Any]:
         """One bill, with its segments — the breakdown "explain my bill" needs."""
@@ -193,8 +207,11 @@ class StripeClient:
         Both numbers matter and they are not interchangeable: the severance
         test needs the balance AND the age, and an account can be badly
         overdue on a small amount or barely late on a large one.
+
+        Unbounded on purpose. ``list_bills`` defaults to thirteen months for
+        the agent, and an unpaid bill older than that is still owed.
         """
-        bills = self.list_bills(customer_id)
+        bills = self.list_bills(customer_id, limit=None)
         open_bills = [b for b in bills if b["status"] == "open"]
         total = sum(int(b["amount_due_cents"] or 0) for b in open_bills if b["days_past_due"] > 0)
         worst = max((b["days_past_due"] for b in open_bills), default=0)

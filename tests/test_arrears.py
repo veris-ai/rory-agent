@@ -11,7 +11,7 @@ def test_only_overdue_open_balances_count_as_arrears(monkeypatch, overdue_days, 
         {"status": "paid", "amount_due_cents": 0, "days_past_due": 60},
     ]
     client = object.__new__(StripeClient)
-    monkeypatch.setattr(client, "list_bills", lambda _customer: bills)
+    monkeypatch.setattr(client, "list_bills", lambda _customer, limit=None: bills)
 
     result = client.arrears("cus_current")
 
